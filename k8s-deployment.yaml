@@ -1,0 +1,87 @@
+"""Kubernetes deployment configuration."""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legal-rag
+  namespace: default
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: legal-rag
+  template:
+    metadata:
+      labels:
+        app: legal-rag
+    spec:
+      containers:
+      - name: legal-rag
+        image: legal-rag:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8000
+          name: http
+        env:
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: legal-rag-secrets
+              key: openai-key
+        - name: API_HOST
+          value: "0.0.0.0"
+        - name: API_PORT
+          value: "8000"
+        - name: DEBUG
+          value: "false"
+        - name: LOG_LEVEL
+          value: "INFO"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: legal-rag-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: legal-rag-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: legal-rag
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 8000
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: legal-rag-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

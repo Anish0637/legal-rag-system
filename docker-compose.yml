@@ -1,0 +1,121 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: legal-rag-postgres
+    environment:
+      - POSTGRES_DB=legalrag
+      - POSTGRES_USER=legalrag
+      - POSTGRES_PASSWORD=legalrag
+    volumes:
+      - legal_rag_postgres_data:/var/lib/postgresql/data
+    networks:
+      - legal-rag-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legalrag -d legalrag"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: legal-rag-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - legal_rag_redis_data:/data
+    networks:
+      - legal-rag-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  legal-rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: legal-rag-system
+    ports:
+      - "8000:8000"
+    environment:
+      # OpenAI Configuration
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - EMBEDDING_MODEL=text-embedding-3-small
+      # Pinecone Vector Store Configuration
+      - PINECONE_API_KEY=${PINECONE_API_KEY}
+      - PINECONE_INDEX_NAME=${PINECONE_INDEX_NAME:-legal-documents}
+      - PINECONE_METRIC=${PINECONE_METRIC:-dotproduct}
+      - PINECONE_CLOUD=${PINECONE_CLOUD:-aws}
+      - PINECONE_REGION=${PINECONE_REGION:-us-east-1}
+      - ENABLE_HYBRID_SEARCH=${ENABLE_HYBRID_SEARCH:-true}
+      - HYBRID_LEXICAL_WEIGHT=${HYBRID_LEXICAL_WEIGHT:-0.35}
+      - HYBRID_CANDIDATE_MULTIPLIER=${HYBRID_CANDIDATE_MULTIPLIER:-4}
+      - ENABLE_PINECONE_NATIVE_HYBRID=${ENABLE_PINECONE_NATIVE_HYBRID:-true}
+      - SPARSE_VOCAB_SIZE=${SPARSE_VOCAB_SIZE:-50000}
+      - SPARSE_MAX_TERMS=${SPARSE_MAX_TERMS:-80}
+      # Application Configuration
+      - APP_NAME=Legal RAG System
+      - APP_VERSION=1.0.0
+      - DEBUG=false
+      - LOG_LEVEL=INFO
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - TEMPERATURE=0.7
+      # Guardrails Configuration
+      - ENABLE_GUARDRAILS=true
+      - GUARDRAIL_CONFIDENCE_THRESHOLD=0.8
+      # Routing Configuration
+      - ENABLE_ROUTING=true
+      - ROUTING_CONFIDENCE_THRESHOLD=0.7
+      # LLM Configuration
+      - MAX_RETRIES=3
+      - RETRY_DELAY=1.0
+      - REQUEST_TIMEOUT=30
+      # Conversation Memory
+      - ENABLE_MEMORY=true
+      - POSTGRES_DSN=postgresql://legalrag:legalrag@postgres:5432/legalrag
+      - REDIS_URL=redis://redis:6379/0
+      - SESSION_TTL_SECONDS=86400
+      - SESSION_HISTORY_LIMIT=12
+      - SUMMARY_WINDOW_MESSAGES=10
+    volumes:
+      - legal_rag_data:/app/data
+      - legal_rag_logs:/app/logs
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - legal-rag-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+volumes:
+  legal_rag_postgres_data:
+    driver: local
+  legal_rag_redis_data:
+    driver: local
+  legal_rag_data:
+    driver: local
+  legal_rag_logs:
+    driver: local
+
+networks:
+  legal-rag-network:
+    driver: bridge
+

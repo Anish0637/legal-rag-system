@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=65.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "legal-rag-system"
+version = "1.0.0"
+description = "Production-ready RAG system with LangGraph agent for legal documents"
+requires-python = ">=3.10"
+authors = [{name = "Legal Tech Team"}]
+license = "MIT"
+
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "python-dotenv>=1.0",
+    "langchain-core>=0.2.43,<0.3",
+    "langgraph==0.0.64",
+    "langchain-openai==0.1.8",
+    "pinecone>=9.0.0",
+    "numpy>=1.24.0",
+    "pandas>=2.0.0",
+    "httpx>=0.25.0",
+    "redis>=5.0.0",
+    "psycopg[binary]>=3.1.18",
+    "tenacity>=8.2.0",
+    "structlog>=23.2.0",
+    "prometheus-client>=0.20.0",
+    "opentelemetry-api>=1.27.0",
+    "opentelemetry-sdk>=1.27.0",
+    "opentelemetry-exporter-otlp>=1.27.0",
+    "opentelemetry-instrumentation-fastapi>=0.48b0",
+    "opentelemetry-instrumentation-httpx>=0.48b0",
+    "typing-extensions>=4.8.0",
+    "streamlit>=1.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+select = ["E", "F", "W", "I"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+
+[tool.setuptools.packages.find]
+include = ["app*"]

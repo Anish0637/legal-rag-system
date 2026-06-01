@@ -1,0 +1,41 @@
+flowchart LR
+    subgraph S1[Request Intake]
+        direction LR
+        START([Start]) --> VI[Validate Input]
+        VI -->|valid| RL[Rate Limit Check]
+        RL -->|allowed| RQ[Route Query]
+        RQ -->|continue| AU[Authorize Request]
+        AU -->|allowed| RW[Rewrite or Expand Query]
+    end
+
+    subgraph S2[Retrieval]
+        direction LR
+        RW --> RD[Retrieve Documents]
+        RD --> RR[Rerank Documents]
+        RR --> AQ[Assess Retrieval Quality]
+    end
+
+    subgraph S3[Reasoning and Tools]
+        direction LR
+        AQ -->|strong| GA[Generate Answer]
+        AQ -. compliance_check override .-> GA
+        GA -->|tools| TC[Tool Call]
+        TC -->|tool results| GA
+        GA -->|continue| CC[Citation Check]
+        CC --> VO[Validate Output]
+    end
+
+    subgraph S4[Fallback and Audit]
+        direction LR
+        FB[Fallback or Escalate] --> PA[Persist Audit Log]
+        VO --> PA
+        PA --> END([End])
+    end
+
+    VI -->|invalid| FB
+    RL -->|blocked| FB
+    RQ -->|fallback or route error| FB
+    AU -->|denied| FB
+    AQ -->|weak| FB
+    AQ -->|none| FB
+    GA -->|fallback| FB
